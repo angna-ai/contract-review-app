@@ -37,18 +37,23 @@
       </div>
 
       <p id="upload-error" class="upload-error" role="alert" hidden></p>
+      <div id="ingest-status" class="ingest-status" role="status" hidden>
+        <span class="spinner" aria-hidden="true"></span>Indexing contract…
+      </div>
 
       <div class="contract-body">
         <label id="drop-zone" class="drop-zone" for="file-input">
-          <input id="file-input" type="file" accept="application/pdf,.pdf" hidden>
+          <input id="file-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
           <span class="drop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
           </span>
-          <span class="drop-title">Drop a PDF contract here</span>
+          <span class="drop-title">Drop a PDF or Word (.docx) contract here</span>
           <span class="drop-sub">or <span class="link">browse your files</span></span>
         </label>
 
         <iframe id="pdf-viewer" class="pdf-viewer" title="Contract preview" hidden></iframe>
+        <!-- sandbox="" means nothing inside a converted Word file can run -->
+        <iframe id="docx-viewer" class="pdf-viewer" title="Contract preview" sandbox="" hidden></iframe>
       </div>
     </section>
 

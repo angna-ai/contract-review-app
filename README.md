@@ -6,9 +6,10 @@ Built with plain HTML, CSS and JavaScript. No frameworks, no npm, no build step.
 
 ## Key features
 
-- **PDF upload and preview**: drag and drop a PDF, or click to browse. The contract opens in the left panel so you can read it while you chat. Files that aren't PDFs are rejected with a clear message.
+- **PDF and Word upload with preview**: drag and drop a `.pdf` or `.docx`, or click to browse. The contract opens in the left panel so you can read it while you chat. Other file types are rejected with a clear message. The Word preview is a simplified rendering and loads [mammoth.js](https://github.com/mwilliamson/mammoth.js) from a CDN.
 - **Side-by-side layout**: the contract and the chat each scroll on their own. On narrow screens the panels stack.
-- **AI answers with citations**: each question is sent, together with the contract, to an [n8n](https://n8n.io) webhook. The reply shows:
+- **Automatic indexing**: right after upload the contract is sent to an [n8n](https://n8n.io) ingestion webhook. Chat unlocks once indexing succeeds.
+- **AI answers with citations**: each question is sent to an n8n chat webhook. The reply shows:
   - the **answer**
   - numbered **citations**: the supporting clauses, with their section or page
   - a short **reasoning** note explaining how the citations support the answer
@@ -31,22 +32,27 @@ python -m http.server 8765
 
 Then open <http://localhost:8765> in your browser.
 
-## Connecting the webhook
+## Connecting the webhooks
 
-The webhook address is set at the top of `app.js`:
+The two addresses are set at the top of `app.js`:
 
 ```js
-const WEBHOOK_URL = 'https://…/webhook-test/…';
+const INGEST_WEBHOOK_URL = 'http://localhost:5678/webhook-test/…';
+const CHAT_WEBHOOK_URL   = 'http://localhost:5678/webhook-test/…';
 ```
 
-The app sends a `POST` request as `multipart/form-data` with two fields:
+Both receive a `POST` request as `multipart/form-data`:
 
-| Field     | Contents               |
-|-----------|------------------------|
-| `file`    | The uploaded PDF       |
-| `message` | The user's question    |
+| Webhook   | When                  | Field     | Contents            |
+|-----------|-----------------------|-----------|---------------------|
+| Ingestion | Once, after upload    | `data`    | PDF or .docx (binary) |
+| Chat      | Every question        | `message` | The user's question |
 
-The webhook must return a JSON object in this shape:
+Any successful (2xx) reply from the ingestion webhook unlocks the chat, so it should respond only after indexing has finished.
+
+The workflow uses one shared in-memory vector store that is cleared and rewritten on every upload, so only one contract is loaded at a time. Upload it again after restarting n8n.
+
+The chat webhook must return a JSON object in this shape:
 
 ```json
 {
@@ -60,7 +66,7 @@ If the contract doesn't contain the answer, the reply is `"This information is n
 
 In n8n:
 
-- In the Webhook node, set **Allowed Origins (CORS)** so the browser can read the reply.
+- In both Webhook nodes, set **Allowed Origins (CORS)** so the browser can read the reply.
 - A `webhook-test` URL only responds while the workflow is listening in the editor. For everyday use, switch to the production `/webhook/…` URL and turn the workflow on.
 
 ## Project files

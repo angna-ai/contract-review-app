@@ -1,46 +1,143 @@
 // ---------- Config ----------
-const WEBHOOK_URL = 'https://anaga-labs.app.n8n.cloud/webhook-test/cb05d4c4-328f-4f7e-b93c-542b4c44c4ed';
-const REQUEST_TIMEOUT_MS = 120000; // give the workflow up to 2 minutes
+const INGEST_WEBHOOK_URL = 'http://localhost:5678/webhook/ef9db24c-cedd-4ced-8faf-4877bd1720b8';
+const CHAT_WEBHOOK_URL = 'http://localhost:5678/webhook/1281dc3d-2735-4858-86cc-14a84413fed6';
+const REQUEST_TIMEOUT_MS = 120000; // give a chat answer up to 2 minutes
+const INGEST_TIMEOUT_MS = 300000;  // indexing a long contract can take longer
+// Converts .docx to HTML in the browser, for the preview only
+const MAMMOTH_URL = 'https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js';
 
 // ---------- Contract upload & preview ----------
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
 const viewer = document.getElementById('pdf-viewer');
+const docxViewer = document.getElementById('docx-viewer');
 const filePill = document.getElementById('file-pill');
 const fileNameEl = document.getElementById('file-name');
 const fileBadge = document.getElementById('file-badge');
 const replaceBtn = document.getElementById('replace-btn');
 const uploadError = document.getElementById('upload-error');
+const ingestStatus = document.getElementById('ingest-status');
 
 let currentUrl = null;
-let currentFile = null; // the uploaded contract, sent with every question
+let contractReady = false; // true once the contract has been indexed
+let indexing = false;      // true while the ingestion webhook is running
+let previewId = 0;         // ignores a slow preview of a file that was replaced
 
 function showContract(file) {
+  // The vector store is shared, so never run two ingestions at once
+  if (indexing) return;
   uploadError.hidden = true;
 
-  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-  if (!isPdf) {
-    uploadError.textContent = `“${file.name}” isn’t a PDF. Please choose a .pdf contract.`;
+  const name = file.name.toLowerCase();
+  const isPdf = file.type === 'application/pdf' || name.endsWith('.pdf');
+  const isDocx = name.endsWith('.docx');
+  if (!isPdf && !isDocx) {
+    uploadError.textContent = `“${file.name}” isn’t supported. Please choose a .pdf or .docx contract.`;
     uploadError.hidden = false;
     return;
   }
 
-  currentFile = file;
-
-  if (currentUrl) URL.revokeObjectURL(currentUrl);
-  currentUrl = URL.createObjectURL(file);
-
-  // The browser's built-in PDF viewer renders the contract and scrolls
-  // inside the iframe, separately from the chat panel.
-  viewer.src = currentUrl;
-  viewer.hidden = false;
+  clearPreview();
+  if (isPdf) {
+    // The browser's built-in PDF viewer renders the contract and scrolls
+    // inside the iframe, separately from the chat panel.
+    currentUrl = URL.createObjectURL(file);
+    viewer.src = currentUrl;
+    viewer.hidden = false;
+  } else {
+    showDocx(file);
+  }
   dropZone.hidden = true;
+  fileBadge.textContent = isPdf ? 'PDF' : 'DOCX';
 
   replaceBtn.hidden = false;
   fileBadge.hidden = false;
   filePill.hidden = false;
   fileNameEl.textContent = file.name;
   filePill.title = file.name;
+
+  ingestContract(file);
+}
+
+function clearPreview() {
+  previewId++;
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+  currentUrl = null;
+  viewer.removeAttribute('src');
+  viewer.hidden = true;
+  docxViewer.removeAttribute('srcdoc');
+  docxViewer.hidden = true;
+}
+
+let mammothLoading = null;
+function loadMammoth() {
+  if (window.mammoth) return Promise.resolve();
+  mammothLoading ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = MAMMOTH_URL;
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); mammothLoading = null; reject(new Error('load failed')); };
+    document.head.appendChild(script);
+  });
+  return mammothLoading;
+}
+
+function docxPage(body) {
+  return `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<style>
+  body { margin: 0; padding: 24px; background: #E4E9F0; font: 14px/1.7 Georgia, serif; color: #1E2B3C; }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 52px; background: #fff; overflow-wrap: anywhere; }
+  img { max-width: 100%; } table { border-collapse: collapse; } td, th { border: 1px solid #D5DCE6; padding: 4px 8px; }
+</style><main>${body}</main>`;
+}
+
+// Browsers can't display Word files, so convert to HTML for reading
+async function showDocx(file) {
+  const id = previewId;
+  docxViewer.srcdoc = docxPage('<p>Preparing preview…</p>');
+  docxViewer.hidden = false;
+  let body;
+  try {
+    await loadMammoth();
+    const result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+    body = result.value || '<p>This document has no readable text.</p>';
+  } catch {
+    body = '<p>A preview isn’t available for this Word file. You can still ask questions once it is indexed.</p>';
+  }
+  if (id === previewId) docxViewer.srcdoc = docxPage(body);
+}
+
+// Back to the empty upload area, e.g. after indexing fails
+function resetContract() {
+  clearPreview();
+  dropZone.hidden = false;
+  replaceBtn.hidden = true;
+  fileBadge.hidden = true;
+  filePill.hidden = true;
+}
+
+// Sends the contract to the ingestion webhook once, right after upload
+async function ingestContract(file) {
+  indexing = true;
+  contractReady = false;
+  replaceBtn.disabled = true;
+  ingestStatus.hidden = false;
+  updateSendState();
+
+  try {
+    await ingestWebhook(file);
+    contractReady = true;
+  } catch (err) {
+    resetContract();
+    uploadError.textContent = `${err.message} Please upload the contract again.`;
+    uploadError.hidden = false;
+  } finally {
+    indexing = false;
+    replaceBtn.disabled = false;
+    ingestStatus.hidden = true;
+    updateSendState();
+  }
 }
 
 fileInput.addEventListener('change', () => {
@@ -73,12 +170,48 @@ window.addEventListener('drop', e => e.preventDefault());
 
 // ---------- Webhook ----------
 
-// Sends the contract and the question as multipart/form-data:
-//   file    – the PDF (binary)
-//   message – the user's question (text)
-async function askWebhook(file, message) {
+// n8n usually explains a failure in the body, e.g. {"message":"Error in workflow"}
+async function readErrorDetail(res) {
+  let detail = '';
+  try {
+    const raw = (await res.text()).trim();
+    try {
+      const parsed = JSON.parse(raw);
+      detail = parsed.message || parsed.error || parsed.hint || raw;
+    } catch {
+      detail = raw;
+    }
+  } catch { /* no readable body */ }
+  return detail.length > 300 ? detail.slice(0, 300) + '…' : detail;
+}
+
+// Ingestion: the contract file as binary form-data in the field "data"
+async function ingestWebhook(file) {
   const body = new FormData();
-  body.append('file', file, file.name);
+  body.append('data', file, file.name);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), INGEST_TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await fetch(INGEST_WEBHOOK_URL, { method: 'POST', body, signal: controller.signal });
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Indexing timed out.');
+    throw new Error('Couldn’t reach the indexing workflow. Check that n8n is running, listening and allows requests from this page.');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok) {
+    const detail = await readErrorDetail(res);
+    throw new Error(`Indexing failed (HTTP ${res.status})${detail ? `: ${detail.replace(/\.$/, '')}` : ''}.`);
+  }
+}
+
+// Chat: only the typed message
+async function askWebhook(message) {
+  const body = new FormData();
   body.append('message', message);
 
   const controller = new AbortController();
@@ -86,7 +219,7 @@ async function askWebhook(file, message) {
 
   let res;
   try {
-    res = await fetch(WEBHOOK_URL, { method: 'POST', body, signal: controller.signal });
+    res = await fetch(CHAT_WEBHOOK_URL, { method: 'POST', body, signal: controller.signal });
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('The request timed out. Please try again.');
     throw new Error('Couldn’t reach the contract assistant. Check your connection, and that the n8n workflow is active and allows requests from this page.');
@@ -95,18 +228,7 @@ async function askWebhook(file, message) {
   }
 
   if (!res.ok) {
-    // n8n usually explains the failure in the body, e.g. {"message":"Error in workflow"}
-    let detail = '';
-    try {
-      const raw = (await res.text()).trim();
-      try {
-        const parsed = JSON.parse(raw);
-        detail = parsed.message || parsed.error || parsed.hint || raw;
-      } catch {
-        detail = raw;
-      }
-    } catch { /* no readable body */ }
-    if (detail.length > 300) detail = detail.slice(0, 300) + '…';
+    const detail = await readErrorDetail(res);
     throw new Error(`The contract assistant returned an error (HTTP ${res.status})${detail ? `: ${detail}` : '.'}`);
   }
 
@@ -200,8 +322,12 @@ function showTyping() {
 }
 
 function updateSendState() {
-  sendBtn.disabled = waiting || input.value.trim() === '';
-  document.querySelectorAll('.chip').forEach(chip => (chip.disabled = waiting));
+  input.disabled = !contractReady;
+  input.placeholder = contractReady
+    ? 'Type a question about the contract…'
+    : indexing ? 'Indexing contract…' : 'Upload a contract to start chatting…';
+  sendBtn.disabled = !contractReady || waiting || input.value.trim() === '';
+  document.querySelectorAll('.chip').forEach(chip => (chip.disabled = !contractReady || waiting));
 }
 
 function autoResize() {
@@ -212,13 +338,14 @@ function autoResize() {
 }
 
 autoResize();
+updateSendState(); // chat stays locked until a contract is indexed
 
 async function send(text) {
   text = text.trim();
   if (!text || waiting) return;
 
-  if (!currentFile) {
-    addMessage('Please upload a PDF contract on the left first, then ask your question.', 'assistant', 'is-error');
+  if (!contractReady) {
+    addMessage('Please upload a contract on the left first, then ask your question.', 'assistant', 'is-error');
     return;
   }
 
@@ -231,7 +358,7 @@ async function send(text) {
   const typing = showTyping();
 
   try {
-    const answer = await askWebhook(currentFile, text);
+    const answer = await askWebhook(text);
     typing.remove();
     addAnswer(answer);
   } catch (err) {
