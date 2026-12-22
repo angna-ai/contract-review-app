@@ -1,10 +1,12 @@
 // ---------- Config ----------
-const INGEST_WEBHOOK_URL = 'http://localhost:5678/webhook/ef9db24c-cedd-4ced-8faf-4877bd1720b8';
-const CHAT_WEBHOOK_URL = 'http://localhost:5678/webhook/1281dc3d-2735-4858-86cc-14a84413fed6';
+// URLs come from config.js (copy config.example.js to create it)
+const CONFIG = window.APP_CONFIG || {};
+const INGEST_WEBHOOK_URL = CONFIG.ingestWebhookUrl;
+const CHAT_WEBHOOK_URL = CONFIG.chatWebhookUrl;
 const REQUEST_TIMEOUT_MS = 120000; // give a chat answer up to 2 minutes
 const INGEST_TIMEOUT_MS = 300000;  // indexing a long contract can take longer
 // Converts .docx to HTML in the browser, for the preview only
-const MAMMOTH_URL = 'https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js';
+const MAMMOTH_URL = CONFIG.mammothUrl;
 
 // ---------- Contract upload & preview ----------
 const dropZone = document.getElementById('drop-zone');
@@ -22,6 +24,8 @@ let currentUrl = null;
 let contractReady = false; // true once the contract has been indexed
 let indexing = false;      // true while the ingestion webhook is running
 let previewId = 0;         // ignores a slow preview of a file that was replaced
+let contractName = 'Untitled contract'; // name the chat is saved under
+let threadName = null;     // contract whose conversation is in the chat panel
 
 function showContract(file) {
   // The vector store is shared, so never run two ingestions at once
@@ -56,6 +60,7 @@ function showContract(file) {
   fileNameEl.textContent = file.name;
   filePill.title = file.name;
 
+  contractName = contractNameFrom(file.name);
   ingestContract(file);
 }
 
@@ -125,9 +130,17 @@ async function ingestContract(file) {
   ingestStatus.hidden = false;
   updateSendState();
 
+  // Fetched before the chat unlocks, so it can't include questions asked from now on
+  const name = contractName;
+  const saved = fetchConversation(name).catch(err => {
+    console.warn('Saved chat could not be loaded:', err.message);
+    return [];
+  });
+
   try {
     await ingestWebhook(file);
     contractReady = true;
+    showSavedChat(name, saved);
   } catch (err) {
     resetContract();
     uploadError.textContent = `${err.message} Please upload the contract again.`;
@@ -187,6 +200,7 @@ async function readErrorDetail(res) {
 
 // Ingestion: the contract file as binary form-data in the field "data"
 async function ingestWebhook(file) {
+  if (!INGEST_WEBHOOK_URL) throw new Error('config.js is missing the indexing webhook URL.');
   const body = new FormData();
   body.append('data', file, file.name);
 
@@ -211,6 +225,7 @@ async function ingestWebhook(file) {
 
 // Chat: only the typed message
 async function askWebhook(message) {
+  if (!CHAT_WEBHOOK_URL) throw new Error('config.js is missing the chat webhook URL.');
   const body = new FormData();
   body.append('message', message);
 
@@ -274,8 +289,11 @@ function el(tag, className, text) {
   return node;
 }
 
-// Adds a chat row and returns the bubble so callers can add to it
-function addMessage(text, role, extraClass = '') {
+const greeting = messages.firstElementChild;
+
+// Adds a chat row and returns the bubble so callers can add to it.
+// target is the live chat by default; the history view passes its own thread.
+function addMessage(text, role, extraClass = '', target = messages) {
   const row = el('div', `message ${role}`);
 
   if (role === 'assistant') {
@@ -288,13 +306,13 @@ function addMessage(text, role, extraClass = '') {
   if (text) bubble.appendChild(el('p', 'bubble-text', text));
   row.appendChild(bubble);
 
-  messages.appendChild(row);
+  target.appendChild(row);
   scrollToBottom();
   return bubble;
 }
 
-function addAnswer({ response, citation, reasoning }) {
-  const bubble = addMessage(response, 'assistant');
+function addAnswer({ response, citation, reasoning }, target = messages) {
+  const bubble = addMessage(response, 'assistant', '', target);
 
   if (citation.length) {
     const sources = el('div', 'sources');
@@ -312,6 +330,25 @@ function addAnswer({ response, citation, reasoning }) {
     bubble.appendChild(why);
   }
 
+  scrollToBottom();
+}
+
+// One saved question and answer
+function addTurn(row, target) {
+  addMessage(row.question, 'user', '', target);
+  addAnswer({ response: row.response, citation: row.citation || [], reasoning: row.reasoning || '' }, target);
+}
+
+// A different contract gets its own thread, starting with what was saved for it
+async function showSavedChat(name, saved) {
+  if (name === threadName) return; // same contract: what's on screen is already its chat
+  if (threadName !== null) messages.replaceChildren(greeting);
+  threadName = name;
+  const rows = await saved;
+  if (threadName !== name || !rows.length) return;
+  const fragment = document.createDocumentFragment();
+  rows.forEach(row => addTurn(row, fragment));
+  greeting.after(fragment); // above anything asked while this was loading
   scrollToBottom();
 }
 
@@ -353,6 +390,7 @@ async function send(text) {
   input.value = '';
   autoResize();
 
+  const askedAbout = contractName; // the contract may be replaced before the reply
   waiting = true;
   updateSendState();
   const typing = showTyping();
@@ -361,6 +399,7 @@ async function send(text) {
     const answer = await askWebhook(text);
     typing.remove();
     addAnswer(answer);
+    saveChatMessage(askedAbout, text, answer); // not awaited: never delays the chat
   } catch (err) {
     typing.remove();
     addMessage(err.message, 'assistant', 'is-error');

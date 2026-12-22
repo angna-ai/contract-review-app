@@ -19,9 +19,19 @@
         <p>Upload a contract and ask questions about it</p>
       </div>
     </div>
-    <div id="file-pill" class="file-pill" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
-      <span id="file-name"></span>
+    <div class="header-actions">
+      <div id="file-pill" class="file-pill" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+        <span id="file-name"></span>
+      </div>
+      <button id="history-btn" class="btn-shell" type="button" aria-haspopup="dialog" aria-controls="history-dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        Chat history
+      </button>
+      <button id="feedback-btn" class="btn-shell" type="button" aria-haspopup="dialog" aria-controls="feedback-dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Feedback
+      </button>
     </div>
   </header>
 
@@ -88,6 +98,121 @@
     </section>
   </main>
 
+  <!-- Saved chats (logic in history.js) -->
+  <dialog id="history-dialog" class="dialog dialog--history" aria-labelledby="history-title" aria-describedby="history-desc">
+    <div class="history-header">
+      <button id="history-back" class="btn-outline" type="button" hidden>Back</button>
+      <div class="history-heading">
+        <h2 id="history-title" class="dialog-title">Chat history</h2>
+        <p id="history-desc" class="dialog-desc"></p>
+      </div>
+      <button id="history-close" class="icon-btn" type="button" aria-label="Close chat history" title="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="history-body">
+      <div id="history-loading" class="history-state" role="status" hidden>
+        <span class="spinner" aria-hidden="true"></span>Loading chat history…
+      </div>
+      <div id="history-empty" class="history-state" role="status" hidden>
+        <p class="dialog-title">No chat history yet</p>
+        <p class="dialog-desc">Questions you ask about a contract are saved here.</p>
+      </div>
+      <div id="history-error" class="history-state" role="alert" hidden>
+        <p class="form-error">We couldn’t load your chat history. Check your connection and try again.</p>
+        <button id="history-retry" class="btn-outline" type="button">Retry</button>
+      </div>
+      <ul id="history-list" class="history-list" hidden></ul>
+      <div id="history-thread" class="messages" hidden></div>
+    </div>
+  </dialog>
+
+  <!-- Feedback form (logic in feedback.js) -->
+  <dialog id="feedback-dialog" class="dialog" aria-labelledby="fb-title" aria-describedby="fb-desc">
+    <div class="dialog-panel">
+      <div class="dialog-header">
+        <div>
+          <h2 id="fb-title" class="dialog-title">Send feedback</h2>
+          <p id="fb-desc" class="dialog-desc">Tell us how Contract Review is working for you.</p>
+        </div>
+        <button id="fb-close" class="icon-btn" type="button" aria-label="Close feedback form" title="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="feedback-form" class="feedback-form" novalidate>
+        <p class="form-note">Rating and feedback are required.</p>
+
+        <fieldset id="fb-fields" class="fb-fields">
+          <fieldset id="fb-rating-field" class="field rating-field" aria-describedby="fb-rating-hint fb-rating-error">
+            <legend class="field-label">Rating</legend>
+            <div class="rating">
+              <input type="radio" id="fb-rating-1" name="rating" value="1" required>
+              <label for="fb-rating-1">1<span class="visually-hidden"> out of 5</span></label>
+              <input type="radio" id="fb-rating-2" name="rating" value="2">
+              <label for="fb-rating-2">2<span class="visually-hidden"> out of 5</span></label>
+              <input type="radio" id="fb-rating-3" name="rating" value="3">
+              <label for="fb-rating-3">3<span class="visually-hidden"> out of 5</span></label>
+              <input type="radio" id="fb-rating-4" name="rating" value="4">
+              <label for="fb-rating-4">4<span class="visually-hidden"> out of 5</span></label>
+              <input type="radio" id="fb-rating-5" name="rating" value="5">
+              <label for="fb-rating-5">5<span class="visually-hidden"> out of 5</span></label>
+            </div>
+            <p id="fb-rating-hint" class="field-hint">1 = Poor · 5 = Excellent</p>
+            <p id="fb-rating-error" class="field-error" hidden></p>
+          </fieldset>
+
+          <div class="field">
+            <label class="field-label" for="fb-comment">Feedback</label>
+            <textarea id="fb-comment" class="input input--multiline" name="comment" rows="4" maxlength="2000" required
+                      aria-describedby="fb-comment-error" placeholder="What worked well? What could be better?"></textarea>
+            <p id="fb-comment-error" class="field-error" hidden></p>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label" for="fb-name">Name <span class="field-optional">Optional</span></label>
+              <input id="fb-name" class="input" name="name" type="text" maxlength="100" autocomplete="name">
+            </div>
+            <div class="field">
+              <label class="field-label" for="fb-email">Email <span class="field-optional">Optional</span></label>
+              <input id="fb-email" class="input" name="email" type="email" maxlength="254" autocomplete="email"
+                     inputmode="email" aria-describedby="fb-email-error">
+              <p id="fb-email-error" class="field-error" hidden></p>
+            </div>
+          </div>
+        </fieldset>
+
+        <div id="fb-form-error" class="form-error" role="alert" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
+          <span id="fb-form-error-text"></span>
+        </div>
+
+        <div class="dialog-actions">
+          <button id="fb-cancel" class="btn-outline" type="button">Cancel</button>
+          <button id="fb-submit" class="btn-primary btn-primary--compact" type="submit">
+            <span class="spinner spinner--inverse" aria-hidden="true" hidden></span>
+            <span class="btn-label">Submit feedback</span>
+          </button>
+        </div>
+      </form>
+
+      <div id="fb-success" class="feedback-success" role="status" hidden>
+        <span class="success-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+        </span>
+        <h3 class="dialog-title">Thanks for your feedback</h3>
+        <p class="dialog-desc">Your feedback has been submitted.</p>
+        <button id="fb-done" class="btn-primary btn-primary--compact" type="button">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="supabase.js"></script>
+  <script src="chat-store.js"></script>
   <script src="app.js"></script>
+  <script src="history.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>

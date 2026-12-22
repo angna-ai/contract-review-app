@@ -40,6 +40,12 @@
   --text-disabled:  var(--grey-300);
   --text-inverse:   #FFFFFF;
   --text-on-shell-secondary: var(--blue-100);
+  --border-on-shell: var(--blue-700);   /* outline of controls on the shell */
+  --bg-shell-active: var(--blue-700);
+  --focus-on-shell:  var(--blue-100);   /* focus ring with enough contrast on the shell */
+  --bg-overlay:      rgba(7, 10, 14, 0.48);       /* modal backdrop */
+  --ring-focus:      rgba(17, 90, 203, 0.2);      /* 2px input focus halo (9.6) */
+  --spinner-track-inverse: rgba(255, 255, 255, 0.4);
   --text-link:      var(--blue-500);
 
   /* Borders */
@@ -85,6 +91,7 @@
   --shadow-xs: 0 1px 2px rgba(7, 10, 14, 0.06);
   --shadow-sm: 0 1px 3px rgba(7, 10, 14, 0.08), 0 1px 2px rgba(7, 10, 14, 0.04);
   --shadow-md: 0 4px 12px rgba(7, 10, 14, 0.08);
+  --shadow-lg: 0 12px 32px rgba(7, 10, 14, 0.14);
 
   /* 5.7 Motion */
   --dur-hover: 100ms;
@@ -150,9 +157,15 @@ svg {
   color: var(--text-on-shell-secondary);
 }
 
+.header-actions {
+  display: flex; align-items: center; gap: var(--space-3);
+  min-width: 0; max-width: 100%;
+  flex-wrap: wrap;
+}
+
 .file-pill {
   display: flex; align-items: center; gap: var(--space-2);
-  max-width: 100%;
+  min-width: 0; max-width: 100%;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-badge);
   background: var(--bg-shell-raised);
@@ -486,6 +499,202 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
   cursor: not-allowed;
 }
 
+/* ---------- Feedback: navbar button ---------- */
+.btn-shell {
+  flex: none;
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-on-shell);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-inverse);
+  font-size: 13px; line-height: 20px; font-weight: 500;
+  transition: background var(--dur-hover) ease-out;
+}
+.btn-shell svg { width: 16px; height: 16px; }
+.btn-shell:hover { background: var(--bg-shell-raised); }
+.btn-shell:active { background: var(--bg-shell-active); }
+.btn-shell:focus-visible { outline-color: var(--focus-on-shell); }
+
+/* ---------- Feedback: dialog (9.8) ---------- */
+.dialog {
+  margin: auto;                /* the global margin reset would pin it to the top-left */
+  width: min(480px, calc(100% - var(--space-8)));
+  max-height: calc(100dvh - var(--space-8));
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-overlay);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  overflow-y: auto;
+}
+.dialog[open] { animation: dialog-in var(--dur-panel) ease-out; }
+/* Some browsers don't pass :root variables to ::backdrop, so the token is repeated as a fallback */
+.dialog::backdrop { background: var(--bg-overlay, rgba(7, 10, 14, 0.48)); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.dialog-panel {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6);
+}
+.dialog-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-4);
+}
+.dialog-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+.dialog-desc  { margin-top: var(--space-1); color: var(--text-secondary); }
+
+.icon-btn {
+  flex: none;
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background var(--dur-hover) ease-out, color var(--dur-hover) ease-out;
+}
+.icon-btn svg { width: 16px; height: 16px; }
+.icon-btn:hover:not(:disabled)  { background: var(--bg-sunken); color: var(--text-primary); }
+.icon-btn:active:not(:disabled) { background: var(--border-subtle); }
+.icon-btn:disabled { color: var(--text-disabled); cursor: not-allowed; }
+
+/* ---------- Feedback: form fields (9.6) ---------- */
+.feedback-form { display: flex; flex-direction: column; gap: var(--space-4); }
+.form-note { font-size: 12px; line-height: 18px; color: var(--text-secondary); }
+
+.fb-fields {
+  min-width: 0; margin: 0; padding: 0; border: 0;
+  display: flex; flex-direction: column; gap: var(--space-4);
+}
+.field { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+
+.field-label {
+  display: flex; align-items: baseline; gap: var(--space-2);
+  padding: 0;
+  font-size: 13px; line-height: 20px; font-weight: 500;
+  color: var(--text-primary);
+}
+.rating-field > legend { margin-bottom: var(--space-2); }
+.field-optional { font-size: 12px; line-height: 18px; font-weight: 400; color: var(--text-secondary); }
+.field-hint     { font-size: 12px; line-height: 18px; color: var(--text-secondary); }
+.field-error    { font-size: 12px; line-height: 18px; color: var(--danger-text); }
+
+.input {
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  transition: border-color var(--dur-hover) ease-out, box-shadow var(--dur-hover) ease-out;
+}
+.input--multiline {
+  height: auto;
+  min-height: 112px;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+.input::placeholder { color: var(--text-tertiary); }
+.input:hover:not(:disabled) { border-color: var(--border-strong); }
+.field .input:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--ring-focus);
+}
+/* Error border uses the danger text colour so it keeps 3:1 contrast (section 10) */
+.input[aria-invalid="true"] { border-color: var(--danger-text); }
+.input:disabled { background: var(--bg-sunken); color: var(--text-secondary); cursor: not-allowed; }
+
+/* Rating 1–5: real radio inputs, styled as a segmented row */
+.rating { display: flex; gap: var(--space-2); }
+.rating input {
+  position: absolute;
+  width: 1px; height: 1px; margin: 0;
+  opacity: 0;
+}
+.rating label {
+  flex: 1 1 0;
+  min-width: 44px;
+  height: 40px;
+  display: grid; place-items: center;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--dur-hover) ease-out, border-color var(--dur-hover) ease-out;
+}
+.rating label:hover { background: var(--bg-sunken); border-color: var(--border-strong); }
+.rating input:checked + label {
+  background: var(--brand-subtle);
+  border-color: var(--brand);
+  color: var(--brand-active);
+  font-weight: 600;
+}
+.rating input:focus-visible + label { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.rating input:disabled + label { cursor: not-allowed; }
+.rating input:disabled:not(:checked) + label { background: var(--bg-sunken); color: var(--text-secondary); }
+.rating-field.is-invalid .rating label { border-color: var(--danger-text); }
+
+/* ---------- Feedback: submit states ---------- */
+.form-error {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-card);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+.form-error svg { flex: none; width: 16px; height: 16px; margin-top: var(--space-1); }
+
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+
+.btn-primary--compact {
+  height: 36px;
+  min-width: 152px;            /* label swaps to "Submitting…" without the button jumping */
+  justify-content: center;
+}
+/* Loading keeps the brand colour; plain disabled turns grey */
+.btn-primary.is-loading:disabled {
+  background: var(--brand);
+  color: var(--text-inverse);
+  cursor: progress;
+}
+.spinner--inverse {
+  border-color: var(--spinner-track-inverse);
+  border-top-color: var(--text-inverse);
+}
+
+.feedback-success {
+  display: flex; flex-direction: column; align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) 0 var(--space-2);
+  text-align: center;
+}
+.feedback-success .dialog-desc { margin-top: 0; }
+.feedback-success .btn-primary { margin-top: var(--space-4); }
+.success-icon {
+  width: 48px; height: 48px;
+  margin-bottom: var(--space-2);
+  display: grid; place-items: center;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-round);
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+.success-icon svg { width: 24px; height: 24px; }
+
 /* ---------- Mobile (<768px): single column, each panel keeps its own scroll ---------- */
 @media (max-width: 767px) {
   html, body { height: auto; }
@@ -497,6 +706,24 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
   }
   .app-header { padding: var(--space-3) var(--space-4); }
   .chat-form textarea { font-size: 16px; }   /* avoids iOS zoom on focus */
+
+  /* Feedback: bottom sheet with 44px touch targets */
+  .btn-shell { height: 44px; }
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
+  }
+  .dialog-panel { padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); }
+  .field-row { grid-template-columns: 1fr; }
+  .input { height: 44px; font-size: 16px; }
+  .input--multiline { height: auto; }
+  .rating label { height: 44px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .dialog-actions .btn-outline,
+  .dialog-actions .btn-primary { flex: 1; height: 44px; }
 }
 
 /* ---------- Reduced motion ---------- */
@@ -506,4 +733,56 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- Chat history ---------- */
+.dialog--history {
+  width: min(640px, calc(100% - var(--space-8)));
+  height: min(720px, calc(100dvh - var(--space-8)));
+  overflow: hidden;
+}
+.dialog--history[open] { display: flex; flex-direction: column; }
+.history-header {
+  flex: none;
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.history-heading { flex: 1; min-width: 0; }
+.history-heading h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.history-state {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--text-secondary);
+}
+.history-state .dialog-title { color: var(--text-primary); }
+.history-list {
+  flex: 1; min-height: 0; overflow-y: auto;
+  list-style: none;
+  padding: var(--space-4) var(--space-6);
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+.history-item {
+  width: 100%;
+  display: flex; flex-direction: column; gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  transition: background var(--dur-hover) ease-out, border-color var(--dur-hover) ease-out;
+}
+.history-item:hover { background: var(--bg-sunken); border-color: var(--border-strong); }
+.history-item:active { background: var(--border-subtle); }
+.history-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-meta { font-size: 12px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .history-header, .history-list { padding-left: var(--space-4); padding-right: var(--space-4); }
+  #history-back, #history-retry { min-height: 44px; }
+  #history-close { width: 44px; height: 44px; }
 }

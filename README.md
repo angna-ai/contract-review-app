@@ -32,14 +32,21 @@ python -m http.server 8765
 
 Then open <http://localhost:8765> in your browser.
 
+## Configuration
+
+The Supabase project and the webhook addresses are set in `config.js`, which is not committed. Create it from the example, then fill in your values:
+
+```bash
+cp config.example.js config.js
+```
+
+Use only the publishable (or anon) key. The database has two tables, `feedback` (visitors can only insert) and `chat_messages` (visitors can insert and read), plus a `chat_contracts` view for the history list.
+
+The app has no login, so **anyone who can open it, or has the publishable key, can read all saved chats**.
+
 ## Connecting the webhooks
 
-The two addresses are set at the top of `app.js`:
-
-```js
-const INGEST_WEBHOOK_URL = 'http://localhost:5678/webhook-test/…';
-const CHAT_WEBHOOK_URL   = 'http://localhost:5678/webhook-test/…';
-```
+The two addresses are `ingestWebhookUrl` and `chatWebhookUrl` in `config.js`.
 
 Both receive a `POST` request as `multipart/form-data`:
 
