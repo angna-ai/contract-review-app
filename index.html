@@ -47,13 +47,15 @@
       </div>
 
       <p id="upload-error" class="upload-error" role="alert" hidden></p>
-      <div id="ingest-status" class="ingest-status" role="status" hidden>
-        <span class="spinner" aria-hidden="true"></span>Indexing contract…
+      <div role="status">
+        <div id="ingest-status" class="ingest-status" hidden>
+          <span class="spinner" aria-hidden="true"></span>Indexing contract…
+        </div>
       </div>
 
       <div class="contract-body">
         <label id="drop-zone" class="drop-zone" for="file-input">
-          <input id="file-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+          <input id="file-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="visually-hidden">
           <span class="drop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
           </span>
@@ -74,7 +76,7 @@
         <span class="status"><span class="status-dot"></span>Answers cite your contract</span>
       </div>
 
-      <div id="messages" class="messages" aria-live="polite">
+      <div id="messages" class="messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0">
         <div class="message assistant">
           <div class="avatar" aria-hidden="true">AI</div>
           <div class="bubble"><p class="bubble-text">Hi! Upload a contract on the left, then ask me anything about it.</p></div>
@@ -123,7 +125,7 @@
         <button id="history-retry" class="btn-outline" type="button">Retry</button>
       </div>
       <ul id="history-list" class="history-list" hidden></ul>
-      <div id="history-thread" class="messages" hidden></div>
+      <div id="history-thread" class="messages" role="region" aria-label="Saved conversation" tabindex="0" hidden></div>
     </div>
   </dialog>
 

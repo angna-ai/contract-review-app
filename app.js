@@ -177,9 +177,14 @@ dropZone.addEventListener('drop', e => {
   if (file) showContract(file);
 });
 
-// Stop the browser from opening a PDF dropped outside the drop zone
-window.addEventListener('dragover', e => e.preventDefault());
-window.addEventListener('drop', e => e.preventDefault());
+// Stop the browser from opening a PDF dropped outside the drop zone,
+// while still letting text be dragged into the text fields
+function blockStrayDrop(e) {
+  const intoField = e.target.closest?.('textarea, input');
+  if (!intoField || e.dataTransfer.types.includes('Files')) e.preventDefault();
+}
+window.addEventListener('dragover', blockStrayDrop);
+window.addEventListener('drop', blockStrayDrop);
 
 // ---------- Webhook ----------
 
@@ -190,7 +195,8 @@ async function readErrorDetail(res) {
     const raw = (await res.text()).trim();
     try {
       const parsed = JSON.parse(raw);
-      detail = parsed.message || parsed.error || parsed.hint || raw;
+      const message = parsed.message || parsed.error || parsed.hint;
+      detail = typeof message === 'string' && message ? message : raw;
     } catch {
       detail = raw;
     }
@@ -307,7 +313,7 @@ function addMessage(text, role, extraClass = '', target = messages) {
   row.appendChild(bubble);
 
   target.appendChild(row);
-  scrollToBottom();
+  if (target === messages) scrollToBottom();
   return bubble;
 }
 
@@ -330,7 +336,7 @@ function addAnswer({ response, citation, reasoning }, target = messages) {
     bubble.appendChild(why);
   }
 
-  scrollToBottom();
+  if (target === messages) scrollToBottom();
 }
 
 // One saved question and answer
@@ -377,7 +383,7 @@ function autoResize() {
 autoResize();
 updateSendState(); // chat stays locked until a contract is indexed
 
-async function send(text) {
+async function send(text, fromInput = false) {
   text = text.trim();
   if (!text || waiting) return;
 
@@ -387,8 +393,10 @@ async function send(text) {
   }
 
   addMessage(text, 'user');
-  input.value = '';
-  autoResize();
+  if (fromInput) { // a suggested question leaves the typed draft alone
+    input.value = '';
+    autoResize();
+  }
 
   const askedAbout = contractName; // the contract may be replaced before the reply
   waiting = true;
@@ -398,11 +406,12 @@ async function send(text) {
   try {
     const answer = await askWebhook(text);
     typing.remove();
-    addAnswer(answer);
+    // Another contract's chat may be on screen by now; the answer is still saved
+    if (threadName === askedAbout) addAnswer(answer);
     saveChatMessage(askedAbout, text, answer); // not awaited: never delays the chat
   } catch (err) {
     typing.remove();
-    addMessage(err.message, 'assistant', 'is-error');
+    if (threadName === askedAbout) addMessage(err.message, 'assistant', 'is-error');
   } finally {
     waiting = false;
     updateSendState();
@@ -412,14 +421,14 @@ async function send(text) {
 
 form.addEventListener('submit', e => {
   e.preventDefault();
-  send(input.value);
+  send(input.value, true);
 });
 
 // Enter sends, Shift+Enter adds a new line
 input.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    send(input.value);
+    send(input.value, true);
   }
 });
 input.addEventListener('input', () => {

@@ -278,6 +278,7 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
 }
 
 .drop-zone {
+  position: relative;          /* keeps the visually hidden file input inside */
   flex: 1;
   margin: var(--space-6);
   padding: var(--space-8);
@@ -432,7 +433,7 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
   font-variant-numeric: tabular-nums;
   display: grid; place-items: center;
 }
-.reasoning p { color: var(--text-secondary); }
+.reasoning p { color: var(--text-secondary); white-space: pre-wrap; }
 
 .message { animation: rise var(--dur-panel) ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -604,9 +605,9 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
   resize: vertical;
 }
 .input::placeholder { color: var(--text-tertiary); }
-.input:hover:not(:disabled) { border-color: var(--border-strong); }
+.input:hover:not(:disabled):not([aria-invalid="true"]) { border-color: var(--border-strong); }
 .field .input:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;   /* still drawn in forced-colors mode */
   border-color: var(--border-focus);
   box-shadow: 0 0 0 2px var(--ring-focus);
 }
@@ -724,12 +725,14 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
   .icon-btn { width: 44px; height: 44px; }
   .dialog-actions .btn-outline,
   .dialog-actions .btn-primary { flex: 1; height: 44px; }
+  .feedback-success .btn-primary { height: 44px; }
 }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -782,6 +785,7 @@ button:focus-visible, textarea:focus-visible, .drop-zone:focus-within {
 .history-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-meta { font-size: 12px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
+  .dialog--history { width: 100%; height: 92dvh; }
   .history-header, .history-list { padding-left: var(--space-4); padding-right: var(--space-4); }
   #history-back, #history-retry { min-height: 44px; }
   #history-close { width: 44px; height: 44px; }
